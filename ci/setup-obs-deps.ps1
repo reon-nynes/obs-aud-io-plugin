@@ -59,6 +59,7 @@ Write-Host "[setup-obs-deps] Configuring minimal OBS SDK (libobs + obs-frontend-
 cmake -S $obsSrcDir -B $obsBuildDir -A x64 `
     -DCMAKE_PREFIX_PATH="$obsDepsDir;$qt6Dir" `
     -DCMAKE_INSTALL_PREFIX="$obsSdkDir" `
+    -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
     -DENABLE_PLUGINS=OFF `
     -DENABLE_SCRIPTING=OFF `
     -DENABLE_BROWSER=OFF `
@@ -76,7 +77,7 @@ cmake -S $obsSrcDir -B $obsBuildDir -A x64 `
     -DBUILD_TESTS=OFF
 
 Write-Host "[setup-obs-deps] Building libobs and obs-frontend-api..."
-cmake --build $obsBuildDir --config RelWithDebInfo --target libobs obs-frontend-api --parallel
+cmake --build $obsBuildDir --config RelWithDebInfo --target libobs obs-frontend-api --parallel -- /p:TreatWarningAsError=false
 
 Write-Host "[setup-obs-deps] Installing OBS SDK (Runtime + Development components) to $obsSdkDir..."
 $installScripts = @(
