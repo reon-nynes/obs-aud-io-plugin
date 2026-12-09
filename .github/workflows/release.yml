@@ -112,19 +112,27 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-      - name: Publish GitHub Release on vX.X.X tag
+      - name: Attach assets to GitHub Release (or create if missing)
         if: steps.meta.outputs.is_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ steps.meta.outputs.tag }}"
-          $args = @(
-            "release", "create", $tag,
-            "--title", "obs-aud-io $tag",
-            "--generate-notes"
-          )
-          if ("${{ steps.meta.outputs.is_prerelease }}" -eq "true") {
-            $args += "--prerelease"
-          }
           $files = Get-ChildItem -Path dist -File | ForEach-Object { $_.FullName }
-          & gh @args @files
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists; uploading assets with --clobber..."
+            gh release upload $tag @files --clobber
+          } else {
+            Write-Host "Creating release $tag and uploading assets..."
+            $args = @(
+              "release", "create", $tag,
+              "--title", "obs-aud-io $tag",
+              "--generate-notes"
+            )
+            if ("${{ steps.meta.outputs.is_prerelease }}" -eq "true") {
+              $args += "--prerelease"
+            }
+            & gh @args @files
+          }
