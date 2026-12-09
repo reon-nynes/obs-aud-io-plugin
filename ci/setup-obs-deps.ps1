@@ -59,7 +59,6 @@ Write-Host "[setup-obs-deps] Configuring minimal OBS SDK (libobs + obs-frontend-
 cmake -S $obsSrcDir -B $obsBuildDir -A x64 `
     -DCMAKE_PREFIX_PATH="$obsDepsDir;$qt6Dir" `
     -DCMAKE_INSTALL_PREFIX="$obsSdkDir" `
-    -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
     -DENABLE_PLUGINS=OFF `
     -DENABLE_SCRIPTING=OFF `
     -DENABLE_BROWSER=OFF `
@@ -77,9 +76,9 @@ cmake -S $obsSrcDir -B $obsBuildDir -A x64 `
     -DBUILD_TESTS=OFF
 
 Write-Host "[setup-obs-deps] Building libobs and obs-frontend-api..."
-cmake --build $obsBuildDir --config RelWithDebInfo --target libobs obs-frontend-api --parallel -- /p:TreatWarningAsError=false
+cmake --build $obsBuildDir --config RelWithDebInfo --target libobs obs-frontend-api --parallel
 
-Write-Host "[setup-obs-deps] Installing OBS SDK to $obsSdkDir..."
+Write-Host "[setup-obs-deps] Installing OBS SDK (Runtime + Development components) to $obsSdkDir..."
 $installScripts = @(
     (Join-Path $obsBuildDir "deps\w32-pthreads\cmake_install.cmake"),
     (Join-Path $obsBuildDir "libobs\cmake_install.cmake"),
@@ -88,9 +87,21 @@ $installScripts = @(
 )
 foreach ($script in $installScripts) {
     if (Test-Path $script) {
+        # Default component installs runtime DLLs; Development component (EXCLUDE_FROM_ALL on Windows)
+        # installs headers, .lib import libraries, and libobsConfig.cmake / obs-frontend-apiConfig.cmake.
         cmake -DCMAKE_INSTALL_CONFIG_NAME=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="$obsSdkDir" -P $script
+        cmake -DCMAKE_INSTALL_CONFIG_NAME=RelWithDebInfo -DCMAKE_INSTALL_COMPONENT=Development -DCMAKE_INSTALL_PREFIX="$obsSdkDir" -P $script
     }
 }
+
+$libobsCfg = Get-ChildItem -Path $obsSdkDir -Recurse -Filter "libobs*Config.cmake" -ErrorAction SilentlyContinue
+$frontendCfg = Get-ChildItem -Path $obsSdkDir -Recurse -Filter "obs-frontend-api*Config.cmake" -ErrorAction SilentlyContinue
+if (-not $libobsCfg) {
+    throw "libobsConfig.cmake was not installed under $obsSdkDir"
+}
+Write-Host "[setup-obs-deps] Verified CMake configs:"
+$libobsCfg | ForEach-Object { Write-Host "  $($_.FullName)" }
+$frontendCfg | ForEach-Object { Write-Host "  $($_.FullName)" }
 
 # Clean up heavy source/build scratch directories to keep CI cache compact
 Remove-Item -Recurse -Force $obsSrcParent, $obsBuildDir, $prebuiltZip, $qt6Zip, $obsZip -ErrorAction SilentlyContinue

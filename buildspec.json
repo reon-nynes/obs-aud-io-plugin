@@ -1,17 +1,17 @@
 {
   "dependencies": {
     "obs-studio": {
-      "version": "31.1.1",
+      "version": "32.2.1",
       "baseUrl": "https://github.com/obsproject/obs-studio/archive/refs/tags",
       "label": "OBS Studio sources"
     },
     "prebuilt": {
-      "version": "2025-07-11",
+      "version": "2026-07-15",
       "baseUrl": "https://github.com/obsproject/obs-deps/releases/download",
       "label": "Pre-Built OBS Dependencies"
     },
     "qt6": {
-      "version": "2025-07-11",
+      "version": "2026-07-15",
       "baseUrl": "https://github.com/obsproject/obs-deps/releases/download",
       "label": "Pre-Built Qt6"
     }
