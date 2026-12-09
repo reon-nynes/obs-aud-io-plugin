@@ -59,6 +59,7 @@ Write-Host "[setup-obs-deps] Configuring minimal OBS SDK (libobs + obs-frontend-
 cmake -S $obsSrcDir -B $obsBuildDir -A x64 `
     -DCMAKE_PREFIX_PATH="$obsDepsDir;$qt6Dir" `
     -DCMAKE_INSTALL_PREFIX="$obsSdkDir" `
+    -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
     -DENABLE_PLUGINS=OFF `
     -DENABLE_SCRIPTING=OFF `
     -DENABLE_BROWSER=OFF `
@@ -73,17 +74,27 @@ cmake -S $obsSrcDir -B $obsBuildDir -A x64 `
     -DENABLE_RTMPS=OFF `
     -DENABLE_SERVICE_UPDATES=OFF `
     -DENABLE_UPDATER=OFF `
-    -DENABLE_UI=OFF `
     -DBUILD_TESTS=OFF
 
 Write-Host "[setup-obs-deps] Building libobs and obs-frontend-api..."
-cmake --build $obsBuildDir --config RelWithDebInfo --target libobs obs-frontend-api --parallel
+cmake --build $obsBuildDir --config RelWithDebInfo --target libobs obs-frontend-api --parallel -- /p:TreatWarningAsError=false
 
 Write-Host "[setup-obs-deps] Installing OBS SDK to $obsSdkDir..."
-cmake --install $obsBuildDir --config RelWithDebInfo --prefix $obsSdkDir
+$installScripts = @(
+    (Join-Path $obsBuildDir "deps\w32-pthreads\cmake_install.cmake"),
+    (Join-Path $obsBuildDir "libobs\cmake_install.cmake"),
+    (Join-Path $obsBuildDir "frontend\api\cmake_install.cmake"),
+    (Join-Path $obsBuildDir "UI\obs-frontend-api\cmake_install.cmake")
+)
+foreach ($script in $installScripts) {
+    if (Test-Path $script) {
+        cmake -DCMAKE_INSTALL_CONFIG_NAME=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="$obsSdkDir" -P $script
+    }
+}
 
 # Clean up heavy source/build scratch directories to keep CI cache compact
 Remove-Item -Recurse -Force $obsSrcParent, $obsBuildDir, $prebuiltZip, $qt6Zip, $obsZip -ErrorAction SilentlyContinue
 
+New-Item -ItemType Directory -Force -Path $obsSdkDir | Out-Null
 Set-Content -Path $markerFile -Value "ok"
 Write-Host "[setup-obs-deps] OBS SDK ready at $obsSdkDir"
