@@ -69,7 +69,7 @@ jobs:
 
       - name: Configure CMake
         run: |
-          cmake --preset windows-ci-x64 `
+          cmake --preset windows-ci-x64 -A x64 `
             -DOBS_AUD_IO_VERSION="${{ steps.meta.outputs.cmake_version }}"
 
       - name: Build plugin

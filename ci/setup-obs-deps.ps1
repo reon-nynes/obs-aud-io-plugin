@@ -4,6 +4,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$PSNativeCommandUseErrorActionPreference = $true
 $ProgressPreference = "SilentlyContinue"
 
 $spec = Get-Content -Raw -Path $BuildSpecPath | ConvertFrom-Json
@@ -55,7 +56,7 @@ if (-not (Test-Path $obsSrcDir)) {
 }
 
 Write-Host "[setup-obs-deps] Configuring minimal OBS SDK (libobs + obs-frontend-api)..."
-cmake -S $obsSrcDir -B $obsBuildDir -G "Visual Studio 17 2022" -A x64 `
+cmake -S $obsSrcDir -B $obsBuildDir -A x64 `
     -DCMAKE_PREFIX_PATH="$obsDepsDir;$qt6Dir" `
     -DCMAKE_INSTALL_PREFIX="$obsSdkDir" `
     -DENABLE_PLUGINS=OFF `
