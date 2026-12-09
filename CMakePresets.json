@@ -1,0 +1,41 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 24,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-x64",
+      "displayName": "Windows x64 (VS 2022)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build_x64",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/.deps/obs-sdk;${sourceDir}/.deps/obs-deps;${sourceDir}/.deps/obs-deps-qt6",
+        "ENABLE_FRONTEND_UI": "ON"
+      }
+    },
+    {
+      "name": "windows-ci-x64",
+      "displayName": "Windows CI x64 (VS 2022)",
+      "inherits": "windows-x64",
+      "cacheVariables": {
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-x64",
+      "configurePreset": "windows-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "windows-ci-x64",
+      "configurePreset": "windows-ci-x64",
+      "configuration": "RelWithDebInfo"
+    }
+  ]
+}

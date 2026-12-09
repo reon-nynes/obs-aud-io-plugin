@@ -1,0 +1,88 @@
+param(
+    [string]$BuildSpecPath = "buildspec.json",
+    [string]$DepsDir = ".deps"
+)
+
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+
+$spec = Get-Content -Raw -Path $BuildSpecPath | ConvertFrom-Json
+$obsVersion = $spec.dependencies.'obs-studio'.version
+$obsBaseUrl = $spec.dependencies.'obs-studio'.baseUrl
+$prebuiltVersion = $spec.dependencies.prebuilt.version
+$prebuiltBaseUrl = $spec.dependencies.prebuilt.baseUrl
+$qt6Version = $spec.dependencies.qt6.version
+$qt6BaseUrl = $spec.dependencies.qt6.baseUrl
+
+$depsRoot = Resolve-Path (New-Item -ItemType Directory -Force -Path $DepsDir)
+$obsDepsDir = Join-Path $depsRoot "obs-deps"
+$qt6Dir = Join-Path $depsRoot "obs-deps-qt6"
+$obsSdkDir = Join-Path $depsRoot "obs-sdk"
+$obsSrcParent = Join-Path $depsRoot "obs-src"
+$obsBuildDir = Join-Path $depsRoot "obs-build"
+$markerFile = Join-Path $obsSdkDir ".sdk-ready-$obsVersion-$prebuiltVersion-$qt6Version"
+
+if (Test-Path $markerFile) {
+    Write-Host "[setup-obs-deps] Cached OBS SDK found at $obsSdkDir"
+    exit 0
+}
+
+function Download-And-Extract {
+    param([string]$Url, [string]$ZipPath, [string]$DestDir)
+    if (-not (Test-Path $ZipPath)) {
+        Write-Host "[setup-obs-deps] Downloading $Url"
+        Invoke-WebRequest -Uri $Url -OutFile $ZipPath -UseBasicParsing
+    }
+    if (Test-Path $DestDir) {
+        Remove-Item -Recurse -Force $DestDir
+    }
+    New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
+    Write-Host "[setup-obs-deps] Extracting $ZipPath -> $DestDir"
+    Expand-Archive -Path $ZipPath -DestinationPath $DestDir -Force
+}
+
+$prebuiltZip = Join-Path $depsRoot "windows-deps-$prebuiltVersion-x64.zip"
+$qt6Zip = Join-Path $depsRoot "windows-deps-qt6-$qt6Version-x64.zip"
+$obsZip = Join-Path $depsRoot "obs-studio-$obsVersion.zip"
+
+Download-And-Extract "$prebuiltBaseUrl/$prebuiltVersion/windows-deps-$prebuiltVersion-x64.zip" $prebuiltZip $obsDepsDir
+Download-And-Extract "$qt6BaseUrl/$qt6Version/windows-deps-qt6-$qt6Version-x64.zip" $qt6Zip $qt6Dir
+Download-And-Extract "$obsBaseUrl/$obsVersion.zip" $obsZip $obsSrcParent
+
+$obsSrcDir = Join-Path $obsSrcParent "obs-studio-$obsVersion"
+if (-not (Test-Path $obsSrcDir)) {
+    throw "Expected OBS Studio source directory not found: $obsSrcDir"
+}
+
+Write-Host "[setup-obs-deps] Configuring minimal OBS SDK (libobs + obs-frontend-api)..."
+cmake -S $obsSrcDir -B $obsBuildDir -G "Visual Studio 17 2022" -A x64 `
+    -DCMAKE_PREFIX_PATH="$obsDepsDir;$qt6Dir" `
+    -DCMAKE_INSTALL_PREFIX="$obsSdkDir" `
+    -DENABLE_PLUGINS=OFF `
+    -DENABLE_SCRIPTING=OFF `
+    -DENABLE_BROWSER=OFF `
+    -DENABLE_VST=OFF `
+    -DENABLE_AJA=OFF `
+    -DENABLE_WEBRTC=OFF `
+    -DENABLE_VLC=OFF `
+    -DENABLE_NEW_MPEGTS_OUTPUT=OFF `
+    -DENABLE_LIBFDK=OFF `
+    -DENABLE_NVENC=OFF `
+    -DENABLE_QSV11=OFF `
+    -DENABLE_RTMPS=OFF `
+    -DENABLE_SERVICE_UPDATES=OFF `
+    -DENABLE_UPDATER=OFF `
+    -DENABLE_UI=OFF `
+    -DBUILD_TESTS=OFF
+
+Write-Host "[setup-obs-deps] Building libobs and obs-frontend-api..."
+cmake --build $obsBuildDir --config RelWithDebInfo --target libobs obs-frontend-api --parallel
+
+Write-Host "[setup-obs-deps] Installing OBS SDK to $obsSdkDir..."
+cmake --install $obsBuildDir --config RelWithDebInfo --prefix $obsSdkDir
+
+# Clean up heavy source/build scratch directories to keep CI cache compact
+Remove-Item -Recurse -Force $obsSrcParent, $obsBuildDir, $prebuiltZip, $qt6Zip, $obsZip -ErrorAction SilentlyContinue
+
+Set-Content -Path $markerFile -Value "ok"
+Write-Host "[setup-obs-deps] OBS SDK ready at $obsSdkDir"

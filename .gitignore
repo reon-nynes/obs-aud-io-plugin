@@ -1,0 +1,7 @@
+.deps/
+build/
+build_x64/
+dist/
+release-stage/
+*.user
+.vs/
